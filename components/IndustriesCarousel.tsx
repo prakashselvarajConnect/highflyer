@@ -11,21 +11,22 @@ const AUTOPLAY_MS = 3200;
 
 /*
  * Position of a card by its distance from the active one (0 = front).
- * Cards further than 2 places away are hidden behind the stack.
+ * 7 cards show: the front one plus 3 on each side; anything further is hidden.
  */
-const X = [0, 62, 108, 140]; // % of card width
-const Z = [0, -170, -320, -420]; // px
-const ROT = [0, 34, 46, 52]; // deg
-const BLUR = [0, 3, 6, 8]; // px
-const OPACITY = [1, 0.7, 0.35, 0];
-const SCALE = [1, 0.92, 0.84, 0.8];
+const X = [0, 56, 98, 130, 150]; // % of card width
+const Z = [0, -150, -280, -390, -460]; // px
+const ROT = [0, 30, 42, 50, 55]; // deg
+const BLUR = [0, 2, 4, 6, 8]; // px
+const OPACITY = [1, 0.8, 0.55, 0.32, 0];
+const SCALE = [1, 0.93, 0.86, 0.8, 0.76];
+const MAX = X.length - 1;
 
 function cardStyle(d: number): CSSProperties {
-  const a = Math.min(Math.abs(d), 3);
+  const a = Math.min(Math.abs(d), MAX);
   const s = Math.sign(d);
   return {
     transform: `translateX(${s * X[a]}%) translateZ(${Z[a]}px) rotateY(${-s * ROT[a]}deg) scale(${SCALE[a]})`,
-    filter: a ? `blur(${BLUR[a]}px) brightness(${1 - a * 0.18})` : "none",
+    filter: a ? `blur(${BLUR[a]}px) brightness(${1 - a * 0.15})` : "none",
     opacity: OPACITY[a],
     zIndex: 10 - a,
   };
@@ -40,8 +41,28 @@ export default function IndustriesCarousel() {
   const [reduced, setReduced] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const dragX = useRef<number | null>(null);
+  // Direction of the last move, and each card's previous offset (to spot wrap-around jumps)
+  const [dir, setDir] = useState(1);
+  const prevOffsets = useRef<number[]>([]);
 
-  const go = (i: number) => setActive(((i % n) + n) % n);
+  const go = (i: number) => {
+    const next = ((i % n) + n) % n;
+    let delta = (next - active + n) % n;
+    if (delta > n / 2) delta -= n;
+    if (delta) setDir(Math.sign(delta));
+    setActive(next);
+  };
+
+  /** Signed distance of card i from the front; the card exactly opposite exits on the side we're moving away from. */
+  const offsetOf = (i: number) => {
+    let d = (i - active + n) % n;
+    if (d > n / 2 || (d === n / 2 && dir > 0)) d -= n;
+    return d;
+  };
+  const offsets = industries.map((_, i) => offsetOf(i));
+  useEffect(() => {
+    prevOffsets.current = offsets;
+  });
   const paused = hovered || focused || !inView || reduced;
 
   useEffect(() => {
@@ -56,7 +77,10 @@ export default function IndustriesCarousel() {
   // Advance one card at a time; restarts after every manual move.
   useEffect(() => {
     if (paused) return;
-    const t = setTimeout(() => setActive((a) => (a + 1) % n), AUTOPLAY_MS);
+    const t = setTimeout(() => {
+      setDir(1);
+      setActive((a) => (a + 1) % n);
+    }, AUTOPLAY_MS);
     return () => clearTimeout(t);
   }, [active, paused, n]);
 
@@ -111,13 +135,15 @@ export default function IndustriesCarousel() {
         style={{ perspective: "1400px" }}
       >
         <div
-          className="relative mx-auto aspect-5/4 w-[min(78vw,26rem)]"
+          className="relative mx-auto aspect-5/4 w-[min(72vw,24rem)]"
           style={{ transformStyle: "preserve-3d" }}
           aria-live={paused ? "polite" : "off"}
         >
           {industries.map((ind, i) => {
-            let d = (i - active + n) % n;
-            if (d > n / 2) d -= n;
+            const d = offsets[i];
+            const prev = prevOffsets.current[i];
+            // A card wrapping from one end of the stack to the other jumps there unseen instead of flying across
+            const jump = prev !== undefined && Math.abs(d - prev) > 2;
             const isActive = d === 0;
             return (
               <article
@@ -126,7 +152,7 @@ export default function IndustriesCarousel() {
                 aria-roledescription="slide"
                 aria-label={`${i + 1} of ${n}: ${ind.title}`}
                 onClick={() => !isActive && go(i)}
-                className={`@container absolute inset-0 overflow-hidden rounded-card border transition-[transform,filter,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${faceBg[ind.look]} ${
+                className={`@container absolute inset-0 overflow-hidden rounded-card border ${jump ? "" : "transition-[transform,filter,opacity]"} duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${faceBg[ind.look]} ${
                   isActive
                     ? "border-neon-500/50 shadow-[0_30px_60px_-20px_rgb(0_0_0/0.8),0_0_24px_-8px_rgb(85_197_208/0.35)]"
                     : "cursor-pointer border-white/10 shadow-[0_20px_40px_-20px_rgb(0_0_0/0.8)]"
