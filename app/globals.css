@@ -1,26 +1,227 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/*
+ * Design tokens – teal & cyan neon theme
+ * ink   – backgrounds and text, from darkest to lightest:
+ *         950 ink (page), 900 teal-3 (alternate sections),
+ *         800 teal-2 (cards), 700 teal (raised surfaces),
+ *         400 / 300 muted text
+ * neon  – the cyan accent and its glow (cyan / cyan-2)
+ * amber – warm secondary accent, used sparingly
+ * paper – light surface, kept for future light sections
+ */
+@theme {
+  --color-ink-950: #071a1f;
+  --color-ink-900: #0b242b;
+  --color-ink-800: #123640;
+  --color-ink-700: #1a4550;
+  --color-ink-600: #2d5a65;
+  --color-ink-400: #7d9ba1;
+  --color-ink-300: #9db6bb;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --color-neon-300: #8fe3ea;
+  --color-neon-400: #72d6df;
+  --color-neon-500: #55c5d0;
+  --color-neon-600: #3aa6b1;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  --color-amber-400: #ffb547;
+
+  --color-paper: #f4f8f8;
+
+  --radius-card: 16px;
+
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-heading), ui-sans-serif, system-ui, sans-serif;
+
+  --animate-fade-up: fade-up 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-flicker: flicker 6s linear infinite;
+  --animate-marquee: marquee 40s linear infinite;
+  --animate-marquee-right: marquee-right 35s linear infinite;
+  --animate-ken-burns: ken-burns 9s ease-out both;
+
+  @keyframes marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
+  /* Same loop as marquee, but travelling left → right */
+  @keyframes marquee-right {
+    from {
+      transform: translateX(-50%);
+    }
+    to {
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes ken-burns {
+    from {
+      transform: scale(1.12);
+    }
+    to {
+      transform: scale(1.02);
+    }
+  }
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(24px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes flicker {
+    0%, 18%, 22%, 25%, 53%, 57%, 100% {
+      opacity: 1;
+    }
+    20%, 24%, 55% {
+      opacity: 0.55;
+    }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-ink-950 font-sans text-ink-300 antialiased;
+    background-image:
+      radial-gradient(60rem 40rem at 100% 0%, rgb(85 197 208 / 0.07), transparent 60%),
+      radial-gradient(50rem 40rem at 0% 55%, rgb(85 197 208 / 0.05), transparent 60%);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display tracking-tight;
+  }
+
+  ::selection {
+    @apply bg-neon-400 text-ink-950;
+  }
+}
+
+/*
+ * Fills the hero keyword tab progress bar; its end advances the slider.
+ * Kept outside @theme because it is applied via inline style, and Tailwind
+ * drops @theme keyframes that no animate-* utility references.
+ */
+@keyframes progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Draws an SVG path that has pathLength="1" and stroke-dasharray="1" (service-area routes) */
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Scroll-reveal helper used by <Reveal /> */
+.reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/*
+ * Neon effects. Defined with @utility so they also work with
+ * variants such as hover: and group-hover:.
+ */
+
+/* Coloured neon glow for accent words */
+@utility text-glow {
+  text-shadow:
+    0 0 2px rgb(85 197 208 / 0.6),
+    0 0 8px rgb(85 197 208 / 0.35),
+    0 0 18px rgb(85 197 208 / 0.18);
+}
+
+/* Lit neon tube: white-hot core with a cyan halo, for headings and numbers */
+@utility neon-tube {
+  color: #e8fbfc;
+  text-shadow:
+    0 0 6px rgb(85 197 208 / 0.3),
+    0 0 16px rgb(85 197 208 / 0.12);
+}
+
+/* Unlit outline lettering that glows, used in the keyword band */
+@utility neon-outline {
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--color-neon-400);
+  text-shadow:
+    0 0 6px rgb(85 197 208 / 0.35),
+    0 0 16px rgb(85 197 208 / 0.15);
+}
+
+/* Glowing neon edge for cards and panels */
+@utility neon-edge {
+  box-shadow:
+    0 0 0 1px rgb(85 197 208 / 0.4),
+    0 0 10px -2px rgb(85 197 208 / 0.28),
+    0 0 28px -8px rgb(85 197 208 / 0.18),
+    inset 0 0 16px -10px rgb(85 197 208 / 0.2);
+}
+
+/* Glowing horizontal neon line, used between sections and under the navbar */
+@utility neon-line {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--color-neon-400) 20%, #d9f7f9 50%, var(--color-neon-400) 80%, transparent);
+  box-shadow:
+    0 0 4px rgb(85 197 208 / 0.55),
+    0 0 12px rgb(85 197 208 / 0.25);
+}
+
+/* Fine grid texture for dark sections */
+.bg-grid {
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.04) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }
